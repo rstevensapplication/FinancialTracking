@@ -1,9 +1,9 @@
 ﻿namespace FinancialTrackingAPI.Models.DTOs
 {
-    public class SubcategoryHistory
+    public class NameHistoryDto
     {
-        public string Subcategory { get; set; }
+        public string Name { get; set; }
 
-        public List<HistoryPoint> Actual { get; set; } = [];
+        public List<HistoryPointDto> Actual { get; set; } = [];
     }
 }

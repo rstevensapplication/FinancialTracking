@@ -2,7 +2,7 @@
 
 namespace FinancialTrackingAPI.Models.DTOs
 {
-    public class ProjectedExpenditure
+    public class ProjectedExpenseDto
     {
         public Guid Id { get; set; }
 
@@ -11,9 +11,6 @@ namespace FinancialTrackingAPI.Models.DTOs
 
         [Required, AllowedValues(BudgetCategory.Bill, BudgetCategory.Subscription, BudgetCategory.Emergency)]
         public BudgetCategory? Category { get; set; }
-
-        [Required]
-        public string Subcategory { get; set; }
 
         [Required, Range(typeof(decimal), "0.01", "79228162514264337593543950335")]
         public decimal Amount { get; set; }

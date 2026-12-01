@@ -2,7 +2,7 @@
 
 namespace FinancialTrackingAPI.Models.DTOs
 {
-    public class ExpenditureEntry
+    public class ExpenseEntryDto
     {
         public Guid Id { get; set; }
 
@@ -10,7 +10,7 @@ namespace FinancialTrackingAPI.Models.DTOs
         public BudgetCategory? Category { get; set; }
 
         [Required]
-        public string? Subcategory { get; set; }
+        public string? Name { get; set; }
 
         [Required]
         public string? Description { get; set; }

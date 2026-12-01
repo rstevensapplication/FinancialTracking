@@ -2,9 +2,9 @@
 
 namespace FinancialTrackingAPI.Models.DTOs
 {
-    public class ResourceState : Resource
+    public class ResourceStateDto : ResourceDto
     {
-        public DateTime LastCheckin { get; set; } = DateTime.Now;
-        public decimal Amount { get; set; }
+        public DateTime? LastCheckin { get; set; }
+        public decimal? Amount { get; set; }
     }
 }

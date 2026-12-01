@@ -11,7 +11,7 @@ A personal finance tracking tool. This file holds the project requirements and c
 ## Hard constraints
 
 - **Local-only deployment.** The tool runs only on the user's local machine or network.
-- **Self-contained data.** The app uses only its own database(s). **No third-party financial integrations** (e.g. bank APIs or Plaid) to pull balances or transactions. Securing those connections would cost far more effort than manual entry saves. All data is entered manually, through receipt OCR, or by subscription auto-apply.
+- **Self-contained data.** The app uses only its own database(s). **No third-party financial integrations** (e.g. bank APIs or Plaid) to pull balances or transactions. Securing those connections would cost far more effort than manual entry saves. All data is entered manually or by subscription auto-apply (receipt OCR is planned for a later version).
 
 ## Authentication
 
@@ -23,9 +23,9 @@ Keep auth simple but present:
 ## Core features
 
 ### Categorization
-- **Categories** are a small fixed set. The expenditure categories are *Subscription*, *Bill* and *Emergency* (`BudgetCategory` in the API). *Resources* are tracked separately, and *Income* exists only as a projection (see below); neither is ever used as an expenditure's category.
-- **Subcategories** are user-defined, finer-grained labels within a category, e.g. *Groceries*, *Cleaning*, *Pets*.
-- Every expenditure has both a category and a subcategory.
+- **Categories** are a small fixed set. The expense categories are *Subscription*, *Bill* and *Emergency* (`BudgetCategory` in the API). `BudgetCategory.Resource` exists only to label resources in the graph; it is never an expense's category. Income is not a category (see below).
+- Within a category, each expense has a **name**: a user-defined, finer-grained label, e.g. *Groceries*, *Cleaning*, *Pets*, *Netflix*. (There are no separate "subcategories"; the name fills that role.)
+- Every expense has both a category and a name.
 
 ### Resources are point-in-time snapshots
 - Items in the *Resources* category (bank balances, cash on hand, etc.) are stored as **balance snapshots**: a value as of a date. They are **not** transactions.
@@ -38,12 +38,12 @@ Keep auth simple but present:
 - If too much time has passed since an item's last snapshot, **prompt the user** to enter a new one.
 
 ### Setup: expected monthly costs
-- During setup, the user enters an **expected monthly cost** for **every expenditure category and subcategory**, meaning every category except *Resources*. That covers variable spending like Groceries as well as fixed subscriptions and bills.
+- During setup, the user enters an **expected monthly cost** for **every expense category and name**, meaning every category except *Resources*. That covers variable spending like Groceries as well as fixed subscriptions and bills.
 - *Resources* do **not** get an expected monthly cost.
 - These user-entered values are the **"expected"** values used in the graphs. They are not derived from history or averages.
 
 ### Income
-- Income is tracked **only as a projected number**: the user enters an expected monthly income during setup.
+- Income is tracked **only as a projected number**, stored as an **expected monthly income property on each resource** (the account the income goes into). A resource with no income, such as cash on hand, has an income of 0.
 - **Actual income is never entered as transactions.** It shows up implicitly in the new resource snapshots the user enters.
 
 ### Subscription auto-apply
@@ -54,26 +54,37 @@ Keep auth simple but present:
 ### Expected vs. actual graph
 There are two kinds of graph, and they work differently.
 
-**Expenditures:**
-- Compares the **expected monthly cost** of every expenditure category and subcategory (from setup) with the **actual** amounts recorded, broken down by category and subcategory.
+**Expenses:**
+- Compares the **expected monthly cost** of every expense category and name (from setup) with the **actual** amounts recorded, broken down by category and name.
 - Projections extend forward from a **movable point in time** that the user chooses, not only from "today".
 
 **Resources (projected balance):**
 - Projects the **expected balance** of resources forward over time.
 - The projection starts from a **movable starting point**: the resource balance as of that date, taken from the snapshots.
-- From there, the expected balance changes each month by **projected income minus expected expenditures**.
+- From there, the expected balance changes each month by **the resources' projected income minus expected expenses**.
 - Actual snapshots recorded after the starting point can be shown against the projection.
+
+### Manual entry
+- A manual entry option for any transaction or resource snapshot.
+
+## Later versions
+
+Not in scope for the first version. Don't build these yet, but keep the design from ruling them out.
 
 ### Receipt OCR
 - Upload or capture a receipt image and run OCR on it.
-- Assign the **whole receipt** to one category/subcategory, **or** assign **individual line items** to different categories.
+- Assign the **whole receipt** to one category/name, **or** assign **individual line items** to different categories and names.
 - The receipt image is used **only for OCR parsing**. Once the reviewed items are saved to the database, the image is **discarded**. Receipt images are not stored and cannot be downloaded later.
 
 ### Receipt review screen
 - After OCR, show a review screen before anything is saved. On it the user can correct OCR results (item text, amounts).
-- The screen **suggests a category/subcategory** for each line item, based on how matching items and merchants were categorized before.
-- It has an **"Apply category/subcategory to all unassigned items"** button that assigns the chosen category/subcategory to every line item that doesn't have one yet.
-- **Unassigned items are a front-end concern only.** The front end must resolve every item to a category and subcategory before saving; the API only ever receives fully categorized expenditures.
+- The screen **suggests a category/name** for each line item, based on how matching items and merchants were categorized before.
+- It has an **"Apply category/name to all unassigned items"** button that assigns the chosen category/name to every line item that doesn't have one yet.
+- **Unassigned items are a front-end concern only.** The front end must resolve every item to a category and name before saving; the API only ever receives fully categorized expenses.
 
-### Manual entry
-- A manual entry option for any transaction or resource snapshot.
+## Naming conventions (API)
+
+- Use **"expense"**, never "expenditure", in code, routes and docs.
+- **Database entities** (`Models/Database`) use plain nouns: `Expense`, `Resource`, `User`.
+- **API models** (`Models/DTOs`) always end in **`Dto`**: `ExpenseEntryDto`, `ResourceDto`, `LoginRequestDto`. An entity and its DTO never share a class name.
+- Use **"name"**, not "subcategory", for the label within a category.

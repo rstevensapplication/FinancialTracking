@@ -1,6 +1,6 @@
 ﻿namespace FinancialTrackingAPI.Models.DTOs
 {
-    public class HistoryPoint
+    public class HistoryPointDto
     {
         public DateOnly Date { get; set; }
 

@@ -2,7 +2,7 @@
 
 namespace FinancialTrackingAPI.Models.DTOs
 {
-    public class LoginRequest
+    public class LoginRequestDto
     {
         [Required]
         public string Username { get; set; }

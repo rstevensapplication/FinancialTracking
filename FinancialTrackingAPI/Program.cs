@@ -2,12 +2,16 @@ using FinancialTrackingAPI.Options;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi;
-using System.Threading.RateLimiting;
 using Scalar.AspNetCore;
+using Microsoft.AspNetCore.Identity;
+using FinancialTrackingAPI.Models.Database;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+
+
 
 builder.Services.AddControllers();
 
