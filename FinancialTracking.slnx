@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="FinancialTrackingAPI/FinancialTrackingAPI.csproj" />
+  <Project Path="FinancialTrackingAPITests/FinancialTrackingAPITests.csproj" />
+</Solution>
