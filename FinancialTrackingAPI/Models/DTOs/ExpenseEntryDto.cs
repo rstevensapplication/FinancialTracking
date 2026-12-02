@@ -15,9 +15,16 @@ namespace FinancialTrackingAPI.Models.DTOs
         [Required]
         public string? Description { get; set; }
 
-        [Required]
+        [Required, MaxPrecision(2), Range(typeof(decimal), "-92233720368547758", "92233720368547758")] 
+        //smaller than decimal.max value so it can be stored as a long; still ridiculously large anyway
+        //negatives allowed for line item level detail if desired - unlikely to be needed w/o receipt OCR
         public decimal? Amount { get; set; }
 
-        public DateOnly EntryDate { get; set; } = DateOnly.FromDateTime(DateTime.Now);
+        public virtual DateOnly? EntryDate { get; set; }
+    }
+    public class UpdateExpenseEntryDto : ExpenseEntryDto
+    {
+        [Required]
+        public override DateOnly? EntryDate { get; set; }
     }
 }

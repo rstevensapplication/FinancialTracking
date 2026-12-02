@@ -22,10 +22,19 @@ namespace FinancialTrackingAPI.Services
             _hasher = hasher;
         }
 
-        public async Task<Guid> AddAsync(User user, CancellationToken cancellation)
+        public async Task<Guid> AddAsync(string username, string password, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            if (string.IsNullOrEmpty(username)) throw new ArgumentNullException(nameof(username));
+            if (string.IsNullOrEmpty(password)) throw new ArgumentNullException(nameof(password));
+            var user = new User() { Username = username };
+            user.PasswordHash = _hasher.HashPassword(user, password);
+            _context.Users.Add(user);
+            await _context.SaveChangesAsync(cancellationToken);
+            return user.Id;
         }
+
+        public async Task<User?> GetAsync(string username, CancellationToken cancellationToken)
+            => await _context.Users.FirstOrDefaultAsync(u => u.Username == username, cancellationToken);
 
         public async Task<User?> GetAsync(string username, string password, CancellationToken cancellationToken)
         {
@@ -44,9 +53,12 @@ namespace FinancialTrackingAPI.Services
             return user;
         }
 
-        public async Task UpdatePasswordAsync(Guid id, string password, CancellationToken cancellation)
+        public async Task UpdatePasswordAsync(Guid id, string password, CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            var existingUser = await _context.Users.FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+            if (existingUser == null) throw new KeyNotFoundException("Unable to find specified user");
+            existingUser.PasswordHash = _hasher.HashPassword(existingUser, password);
+            await _context.SaveChangesAsync(cancellationToken);
         }
     }
 }

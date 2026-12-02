@@ -3,6 +3,7 @@ using FinancialTrackingAPI.Interfaces;
 using FinancialTrackingAPI.Models.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -39,23 +40,20 @@ namespace FinancialTrackingAPITests.Controllers
 
 
         [Fact]
-        public async Task CheckinAsync_WhenNotFound_ReturnsNotFound()
+        public async Task CheckinAsync_WhenHandlerThrowsKeyNotFound_ReturnsNotFound()
         {
             var id = Guid.NewGuid();
-            _resourceHandler.ExistsAsync(id, Arg.Any<CancellationToken>()).Returns(false);
+            _resourceHandler.CheckInAsync(id, 100M, Arg.Any<CancellationToken>()).ThrowsAsync(new KeyNotFoundException());
 
             var result = await _controller.CheckinAsync(id, 100M, CancellationToken.None);
 
-            Assert.Multiple(
-                () => Assert.IsType<NotFoundResult>(result),
-                () => _resourceHandler.DidNotReceiveWithAnyArgs().CheckInAsync(default, default, default));
+            Assert.IsType<NotFoundResult>(result);
         }
 
         [Fact]
         public async Task CheckinAsync_WhenPayloadValid_PassesToHandler()
         {
             var id = Guid.NewGuid();
-            _resourceHandler.ExistsAsync(id, Arg.Any<CancellationToken>()).Returns(true);
 
             var result = await _controller.CheckinAsync(id, 100M, CancellationToken.None);
 
@@ -107,23 +105,20 @@ namespace FinancialTrackingAPITests.Controllers
 
 
         [Fact]
-        public async Task UpdateAsync_WhenNotFound_ReturnsNotFound()
+        public async Task UpdateAsync_WhenHandlerThrowsKeyNotFound_ReturnsNotFound()
         {
             var resource = CreateResource();
-            _resourceHandler.ExistsAsync(resource.Id, Arg.Any<CancellationToken>()).Returns(false);
+            _resourceHandler.UpdateAsync(resource, Arg.Any<CancellationToken>()).ThrowsAsync(new KeyNotFoundException());
 
             var result = await _controller.UpdateAsync(resource, CancellationToken.None);
 
-            Assert.Multiple(
-                () => Assert.IsType<NotFoundResult>(result),
-                () => _resourceHandler.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default));
+            Assert.IsType<NotFoundResult>(result);
         }
 
         [Fact]
         public async Task UpdateAsync_WhenPayloadValid_PassesToHandler()
         {
             var resource = CreateResource();
-            _resourceHandler.ExistsAsync(resource.Id, Arg.Any<CancellationToken>()).Returns(true);
 
             var result = await _controller.UpdateAsync(resource, CancellationToken.None);
 
@@ -134,23 +129,20 @@ namespace FinancialTrackingAPITests.Controllers
 
 
         [Fact]
-        public async Task DeleteAsync_WhenNotFound_ReturnsNotFound()
+        public async Task DeleteAsync_WhenHandlerThrowsKeyNotFound_ReturnsNotFound()
         {
             var id = Guid.NewGuid();
-            _resourceHandler.ExistsAsync(id, Arg.Any<CancellationToken>()).Returns(false);
+            _resourceHandler.DeleteAsync(id, Arg.Any<CancellationToken>()).ThrowsAsync(new KeyNotFoundException());
 
             var result = await _controller.DeleteAsync(id, CancellationToken.None);
 
-            Assert.Multiple(
-                () => Assert.IsType<NotFoundResult>(result),
-                () => _resourceHandler.DidNotReceiveWithAnyArgs().DeleteAsync(default, default));
+            Assert.IsType<NotFoundResult>(result);
         }
 
         [Fact]
         public async Task DeleteAsync_WhenPayloadValid_PassesToHandler()
         {
             var id = Guid.NewGuid();
-            _resourceHandler.ExistsAsync(id, Arg.Any<CancellationToken>()).Returns(true);
 
             var result = await _controller.DeleteAsync(id, CancellationToken.None);
 

@@ -10,7 +10,7 @@ namespace FinancialTrackingAPI.Models.DTOs
         public string Name { get; set; }
 
 
-        [Required, Range(typeof(decimal), "0", "79228162514264337593543950335")]
+        [Required, MaxPrecision(2), Range(typeof(decimal), "0", "92233720368547758")]
         public decimal Income { get; set; }
 
         [Required, Range(1, 365)]

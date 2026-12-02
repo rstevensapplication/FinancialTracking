@@ -1,19 +1,42 @@
+using FinancialTrackingAPI;
+using FinancialTrackingAPI.Interfaces;
+using FinancialTrackingAPI.Models.Database;
 using FinancialTrackingAPI.Options;
+using FinancialTrackingAPI.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
-using Microsoft.AspNetCore.Identity;
-using FinancialTrackingAPI.Models.Database;
+using Serilog;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Serilog replaces the default logging providers; it is configured from the "Serilog" section of appsettings.
+builder.Services.AddSerilog((services, loggerConfiguration) => loggerConfiguration
+    .ReadFrom.Configuration(builder.Configuration)
+    .ReadFrom.Services(services));
+
 // Add services to the container.
+builder.Services.Configure<FinancialTrackingOptions>(builder.Configuration.GetSection("FinancialTracking"));
+
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
+builder.Services.AddDbContext<FinancialTrackingContext>(options =>
+    options.UseSqlite(builder.Configuration.GetConnectionString("FinancialTracking")));
+builder.Services.AddScoped<IFinancialTrackingContext>(sp => sp.GetRequiredService<FinancialTrackingContext>());
+builder.Services.AddScoped<IAuthHandler, AuthHandler>();
+builder.Services.AddScoped<IBudgetHandler, BudgetHandler>();
+builder.Services.AddScoped<IExpenseHandler, ExpenseHandler>();
+builder.Services.AddScoped<IHistoryHandler, HistoryHandler>();
+builder.Services.AddScoped<IResourceHandler, ResourceHandler>();
 
 
-builder.Services.AddControllers();
+
+builder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -75,6 +98,13 @@ builder.Services.AddOpenApi(options =>
 });
 
 var app = builder.Build();
+
+// Creates the database file if it doesn't exist, and applies any pending migrations.
+using (var scope = app.Services.CreateScope())
+    scope.ServiceProvider.GetRequiredService<FinancialTrackingContext>().Database.Migrate();
+
+// First in the pipeline so it sees every response, including 401s from auth and unhandled exceptions.
+app.UseMiddleware<RequestLoggingMiddleware>();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

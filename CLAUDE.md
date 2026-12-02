@@ -50,6 +50,10 @@ Keep auth simple but present:
 - Each subscription has an **"auto-apply"** option.
 - When it is on, the app automatically records the subscription's charge **once a month on a set day of the month**, at its expected amount, with **no data entry** from the user.
 - When it is off, the user enters the actual charge manually.
+- The next charge is worked out from the **most recent charge linked to the subscription**. This is intended behavior, with these consequences:
+  - Turning auto-apply back on after it was off catches up: a charge is recorded for every month missed since the last linked charge.
+  - Turning auto-apply on for an existing subscription that has no start date can record one past-dated charge.
+  - Deleting the latest auto-applied charge does not skip that month: the next time auto-apply runs it records the charge again.
 
 ### Expected vs. actual graph
 There are two kinds of graph, and they work differently.
@@ -57,12 +61,19 @@ There are two kinds of graph, and they work differently.
 **Expenses:**
 - Compares the **expected monthly cost** of every expense category and name (from setup) with the **actual** amounts recorded, broken down by category and name.
 - Projections extend forward from a **movable point in time** that the user chooses, not only from "today".
+- The API returns the projection **per category** and the actual amounts **per category and per name**. That is enough to compare actual against projected; the API does not need to return a projection for each name.
 
 **Resources (projected balance):**
 - Projects the **expected balance** of resources forward over time.
 - The projection starts from a **movable starting point**: the resource balance as of that date, taken from the snapshots.
 - From there, the expected balance changes each month by **the resources' projected income minus expected expenses**.
 - Actual snapshots recorded after the starting point can be shown against the projection.
+
+**Intended behavior of both graphs** (as implemented in `HistoryHandler`; not bugs):
+- The graphs work in **whole months**. The starting point is rounded to its month, and the starting balance is the latest snapshot in that month, not the balance as of the exact day chosen.
+- For the starting month and every month before it, the projected value **equals the actual value**. The projection differs from actual only after the starting point.
+- A resource's actual value in each month is its latest snapshot up to the end of that month. It carries forward unchanged, including into future months.
+- Resources with no snapshots yet are left out of the resource graph, and their income is not counted in the projection.
 
 ### Manual entry
 - A manual entry option for any transaction or resource snapshot.

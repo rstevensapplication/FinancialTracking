@@ -13,3 +13,11 @@ obj/
 # OS
 Thumbs.db
 .DS_Store
+
+# Local SQLite database
+*.db
+*.db-shm
+*.db-wal
+
+# Serilog file sink output
+logs/

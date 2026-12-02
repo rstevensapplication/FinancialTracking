@@ -41,9 +41,8 @@ namespace FinancialTrackingAPI.Controllers
         {
             if (expense.Category != Models.BudgetCategory.Subscription && expense.AutomaticApplicationDay != null)
                 return BadRequest(new ModelValidationResult(nameof(expense.AutomaticApplicationDay), "Automatic application days only permitted for subscriptions"));
-            if (!await _budgetHandler.ExistsAsync(expense.Id, cancellationToken))
-                return NotFound();
-            await _budgetHandler.UpdateAsync(expense, cancellationToken);
+            try { await _budgetHandler.UpdateAsync(expense, cancellationToken); }
+            catch (KeyNotFoundException) { return NotFound(); }
             return Ok();
         }
 
@@ -52,9 +51,8 @@ namespace FinancialTrackingAPI.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound, Description = "Unable to find specified item")]
         public async Task<IActionResult> DeleteExpenseAsync([FromRoute, Required] Guid id, CancellationToken cancellationToken)
         {
-            if (!await _budgetHandler.ExistsAsync(id, cancellationToken))
-                return NotFound();
-            await _budgetHandler.DeleteAsync(id, cancellationToken);
+            try { await _budgetHandler.DeleteAsync(id, cancellationToken); }
+            catch (KeyNotFoundException) { return NotFound(); }
             return Ok();
         }
 

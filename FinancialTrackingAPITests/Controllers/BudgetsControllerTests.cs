@@ -5,6 +5,7 @@ using FinancialTrackingAPI.Models.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -73,6 +74,24 @@ namespace FinancialTrackingAPITests.Controllers
                 () => _budgetHandler.DidNotReceiveWithAnyArgs().AddAsync(default!, default));
         }
 
+        [Theory]
+        [InlineData(BudgetCategory.Emergency)]
+        [InlineData(BudgetCategory.Bill)]
+        [InlineData(BudgetCategory.Subscription)]
+        public async Task AddExpenseAsync_WithoutAutomaticApplication_PassesToHandler(BudgetCategory category)
+        {
+            var expense = CreateExpense(category, null);
+            var expectedId = Guid.NewGuid();
+            _budgetHandler.AddAsync(expense, Arg.Any<CancellationToken>()).Returns(expectedId);
+
+            var result = await _controller.AddExpenseAsync(expense, CancellationToken.None);
+            var returnedId = Assert.IsType<Guid>(Assert.IsType<OkObjectResult>(result).Value);
+
+            Assert.Multiple(
+                () => Assert.Equal(expectedId, returnedId),
+                () => _budgetHandler.Received(1).AddAsync(expense, Arg.Any<CancellationToken>()));
+        }
+
         [Fact]
         public async Task AddExpenseAsync_WhenPayloadValid_PassesToHandler()
         {
@@ -96,7 +115,6 @@ namespace FinancialTrackingAPITests.Controllers
         public async Task EditExpenseAsync_WithInvalidCategoryAndAutomaticApplication_ReturnsBadRequest(BudgetCategory category)
         {
             var expense = CreateExpense(category, 15);
-            _budgetHandler.ExistsAsync(expense.Id, Arg.Any<CancellationToken>()).Returns(true);
 
             var result = await _controller.EditExpenseAsync(expense, CancellationToken.None);
             var error = Assert.IsType<ModelValidationResult>(Assert.IsType<BadRequestObjectResult>(result).Value);
@@ -107,23 +125,35 @@ namespace FinancialTrackingAPITests.Controllers
         }
 
         [Fact]
-        public async Task EditExpenseAsync_WhenNotFound_ReturnsNotFound()
+        public async Task EditExpenseAsync_WhenHandlerThrowsKeyNotFound_ReturnsNotFound()
         {
             var expense = CreateExpense(BudgetCategory.Subscription, 15);
-            _budgetHandler.ExistsAsync(expense.Id, Arg.Any<CancellationToken>()).Returns(false);
+            _budgetHandler.UpdateAsync(expense, Arg.Any<CancellationToken>()).ThrowsAsync(new KeyNotFoundException());
+
+            var result = await _controller.EditExpenseAsync(expense, CancellationToken.None);
+
+            Assert.IsType<NotFoundResult>(result);
+        }
+
+        [Theory]
+        [InlineData(BudgetCategory.Emergency)]
+        [InlineData(BudgetCategory.Bill)]
+        [InlineData(BudgetCategory.Subscription)]
+        public async Task EditExpenseAsync_WithoutAutomaticApplication_PassesToHandler(BudgetCategory category)
+        {
+            var expense = CreateExpense(category, null);
 
             var result = await _controller.EditExpenseAsync(expense, CancellationToken.None);
 
             Assert.Multiple(
-                () => Assert.IsType<NotFoundResult>(result),
-                () => _budgetHandler.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default));
+                () => Assert.IsType<OkResult>(result),
+                () => _budgetHandler.Received(1).UpdateAsync(expense, Arg.Any<CancellationToken>()));
         }
 
         [Fact]
         public async Task EditExpenseAsync_WhenPayloadValid_PassesToHandler()
         {
             var expense = CreateExpense(BudgetCategory.Subscription, 15);
-            _budgetHandler.ExistsAsync(expense.Id, Arg.Any<CancellationToken>()).Returns(true);
 
             var result = await _controller.EditExpenseAsync(expense, CancellationToken.None);
 
@@ -134,23 +164,20 @@ namespace FinancialTrackingAPITests.Controllers
 
 
         [Fact]
-        public async Task DeleteExpenseAsync_WhenNotFound_ReturnsNotFound()
+        public async Task DeleteExpenseAsync_WhenHandlerThrowsKeyNotFound_ReturnsNotFound()
         {
             var id = Guid.NewGuid();
-            _budgetHandler.ExistsAsync(id, Arg.Any<CancellationToken>()).Returns(false);
+            _budgetHandler.DeleteAsync(id, Arg.Any<CancellationToken>()).ThrowsAsync(new KeyNotFoundException());
 
             var result = await _controller.DeleteExpenseAsync(id, CancellationToken.None);
 
-            Assert.Multiple(
-                () => Assert.IsType<NotFoundResult>(result),
-                () => _budgetHandler.DidNotReceiveWithAnyArgs().DeleteAsync(default, default));
+            Assert.IsType<NotFoundResult>(result);
         }
 
         [Fact]
         public async Task DeleteExpenseAsync_WhenPayloadValid_PassesToHandler()
         {
             var id = Guid.NewGuid();
-            _budgetHandler.ExistsAsync(id, Arg.Any<CancellationToken>()).Returns(true);
 
             var result = await _controller.DeleteExpenseAsync(id, CancellationToken.None);
 

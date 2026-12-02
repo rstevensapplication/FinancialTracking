@@ -5,6 +5,7 @@ using FinancialTrackingAPI.Models.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -21,7 +22,9 @@ namespace FinancialTrackingAPITests.Controllers
             _controller = new ExpensesController(_expenseHandler);
         }
 
-        private static ExpenseEntryDto CreateEntry() => new()
+        private static ExpenseEntryDto CreateEntry() => CreateEntry<ExpenseEntryDto>();
+
+        private static T CreateEntry<T>() where T : ExpenseEntryDto, new() => new()
         {
             Id = Guid.NewGuid(),
             Category = BudgetCategory.Bill,
@@ -117,23 +120,20 @@ namespace FinancialTrackingAPITests.Controllers
 
 
         [Fact]
-        public async Task UpdateAsync_WhenNotFound_ReturnsNotFound()
+        public async Task UpdateAsync_WhenHandlerThrowsKeyNotFound_ReturnsNotFound()
         {
-            var entry = CreateEntry();
-            _expenseHandler.ExistsAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(false);
+            var entry = CreateEntry<UpdateExpenseEntryDto>();
+            _expenseHandler.UpdateAsync(entry, Arg.Any<CancellationToken>()).ThrowsAsync(new KeyNotFoundException());
 
             var result = await _controller.UpdateAsync(entry, CancellationToken.None);
 
-            Assert.Multiple(
-                () => Assert.IsType<NotFoundResult>(result),
-                () => _expenseHandler.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default));
+            Assert.IsType<NotFoundResult>(result);
         }
 
         [Fact]
         public async Task UpdateAsync_WhenPayloadValid_PassesToHandler()
         {
-            var entry = CreateEntry();
-            _expenseHandler.ExistsAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(true);
+            var entry = CreateEntry<UpdateExpenseEntryDto>();
 
             var result = await _controller.UpdateAsync(entry, CancellationToken.None);
 
@@ -144,23 +144,20 @@ namespace FinancialTrackingAPITests.Controllers
 
 
         [Fact]
-        public async Task DeleteAsync_WhenNotFound_ReturnsNotFound()
+        public async Task DeleteAsync_WhenHandlerThrowsKeyNotFound_ReturnsNotFound()
         {
             var id = Guid.NewGuid();
-            _expenseHandler.ExistsAsync(id, Arg.Any<CancellationToken>()).Returns(false);
+            _expenseHandler.DeleteAsync(id, Arg.Any<CancellationToken>()).ThrowsAsync(new KeyNotFoundException());
 
             var result = await _controller.DeleteAsync(id, CancellationToken.None);
 
-            Assert.Multiple(
-                () => Assert.IsType<NotFoundResult>(result),
-                () => _expenseHandler.DidNotReceiveWithAnyArgs().DeleteAsync(default, default));
+            Assert.IsType<NotFoundResult>(result);
         }
 
         [Fact]
         public async Task DeleteAsync_WhenPayloadValid_PassesToHandler()
         {
             var id = Guid.NewGuid();
-            _expenseHandler.ExistsAsync(id, Arg.Any<CancellationToken>()).Returns(true);
 
             var result = await _controller.DeleteAsync(id, CancellationToken.None);
 

@@ -2,10 +2,10 @@
 {
     public class ResourceHistory
     {
-        public Guid Id { get; set; } = Guid.NewGuid();
+        public Guid Id { get; set; }
         public Guid ResourceId { get; set; }
         public DateTime CheckinDate { get; set; } = DateTime.Now; //local time is more helpful than utc
-        public decimal Amount { get; set; }
+        public long AmountCents { get; set; }
 
         public Resource Resource { get; set; }
     }

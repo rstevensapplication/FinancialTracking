@@ -22,11 +22,10 @@ namespace FinancialTrackingAPI.Controllers
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType<ModelValidationResult>(StatusCodes.Status400BadRequest, Description = "Invalid values provided")]
         [ProducesResponseType(StatusCodes.Status404NotFound, Description = "Unable to find specified resource")]
-        public async Task<IActionResult> CheckinAsync([Required, FromRoute] Guid id, [Required, FromQuery] decimal amount, CancellationToken cancellationToken)
+        public async Task<IActionResult> CheckinAsync([Required, FromRoute] Guid id, [Required, FromQuery, MaxPrecision(2), Range(typeof(decimal), "-92233720368547758", "92233720368547758")] decimal amount, CancellationToken cancellationToken)
         {
-            if (!await _resourceHandler.ExistsAsync(id, cancellationToken))
-                return NotFound();
-            await _resourceHandler.CheckInAsync(id, amount, cancellationToken);
+            try { await _resourceHandler.CheckInAsync(id, amount, cancellationToken); }
+            catch (KeyNotFoundException) { return NotFound(); }
             return Ok();
         }
 
@@ -52,9 +51,8 @@ namespace FinancialTrackingAPI.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound, Description = "Unable to find specified resource")]
         public async Task<IActionResult> UpdateAsync([FromBody, Required] ResourceDto resource, CancellationToken cancellationToken)
         {
-            if (!await _resourceHandler.ExistsAsync(resource.Id, cancellationToken))
-                return NotFound();
-            await _resourceHandler.UpdateAsync(resource, cancellationToken);
+            try { await _resourceHandler.UpdateAsync(resource, cancellationToken); }
+            catch (KeyNotFoundException) { return NotFound(); }
             return Ok();
         }
 
@@ -63,9 +61,8 @@ namespace FinancialTrackingAPI.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound, Description = "Unable to find specified resource")]
         public async Task<IActionResult> DeleteAsync([FromRoute, Required] Guid id, CancellationToken cancellationToken)
         {
-            if (!await _resourceHandler.ExistsAsync(id, cancellationToken))
-                return NotFound();
-            await _resourceHandler.DeleteAsync(id, cancellationToken);
+            try { await _resourceHandler.DeleteAsync(id, cancellationToken); }
+            catch (KeyNotFoundException) { return NotFound(); }
             return Ok();
         }
     }

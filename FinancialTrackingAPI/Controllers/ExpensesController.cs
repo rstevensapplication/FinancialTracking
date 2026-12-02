@@ -48,11 +48,10 @@ namespace FinancialTrackingAPI.Controllers
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType<ModelValidationResult>(StatusCodes.Status400BadRequest, Description = "Invalid payload")]
         [ProducesResponseType(StatusCodes.Status404NotFound, Description = "Unable to find specified entry")]
-        public async Task<IActionResult> UpdateAsync([Required, FromBody] ExpenseEntryDto entry, CancellationToken cancellationToken)
+        public async Task<IActionResult> UpdateAsync([Required, FromBody] UpdateExpenseEntryDto entry, CancellationToken cancellationToken)
         {
-            if (!await _expenseHandler.ExistsAsync(entry.Id, cancellationToken))
-                return NotFound();
-            await _expenseHandler.UpdateAsync(entry, cancellationToken);
+            try { await _expenseHandler.UpdateAsync(entry, cancellationToken); }
+            catch (KeyNotFoundException) { return NotFound(); }
             return Ok();
         }
 
@@ -61,9 +60,8 @@ namespace FinancialTrackingAPI.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound, Description = "Unable to find specified entry")]
         public async Task<IActionResult> DeleteAsync([Required, FromRoute] Guid id, CancellationToken cancellationToken)
         {
-            if (!await _expenseHandler.ExistsAsync(id, cancellationToken))
-                return NotFound();
-            await _expenseHandler.DeleteAsync(id, cancellationToken);
+            try { await _expenseHandler.DeleteAsync(id, cancellationToken); }
+            catch (KeyNotFoundException) { return NotFound(); }
             return Ok();
         }
     }

@@ -2,7 +2,7 @@
 {
     public class User
     {
-        public Guid Id { get; set; } = Guid.NewGuid();
+        public Guid Id { get; set; }
         public DateTime CreationDateUTC { get; set; } = DateTime.UtcNow;
         public bool IsActive { get; set; } = true;
         public string Username { get; set; }
