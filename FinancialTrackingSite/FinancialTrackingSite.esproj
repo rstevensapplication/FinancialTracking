@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/1.0.7204101">
+  <PropertyGroup>
+    <StartupCommand>npm run dev</StartupCommand>
+    <!-- Debug builds only restore packages; a Release build also runs `npm run build`, which writes the site into the API's wwwroot. -->
+    <ShouldRunBuildScript>false</ShouldRunBuildScript>
+    <ShouldRunBuildScript Condition="'$(Configuration)' == 'Release'">true</ShouldRunBuildScript>
+    <BuildCommand>npm run build</BuildCommand>
+    <BuildOutputFolder>$(MSBuildProjectDirectory)\..\FinancialTrackingAPI\wwwroot</BuildOutputFolder>
+  </PropertyGroup>
+</Project>

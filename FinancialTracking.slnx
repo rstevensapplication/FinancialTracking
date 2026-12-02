@@ -1,5 +1,9 @@
 <Solution>
   <Project Path="FinancialTrackingAPI/FinancialTrackingAPI.csproj" />
   <Project Path="FinancialTrackingAPITests/FinancialTrackingAPITests.csproj" />
+  <Project Path="FinancialTrackingSite/FinancialTrackingSite.esproj">
+    <Build />
+    <Deploy />
+  </Project>
   <Project Path="UserSetup/UserSetup.csproj" Id="86ff241b-08da-4146-9a1c-c4ef8d659ae4" />
 </Solution>

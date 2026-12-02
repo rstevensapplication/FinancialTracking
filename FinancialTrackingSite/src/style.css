@@ -1,0 +1,90 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  color: #1d2430;
+  background: #f4f6f9;
+}
+
+button, input, select { font: inherit; }
+
+.app { display: flex; flex-direction: column; height: 100vh; }
+
+/* ---------- ribbons (always visible) ---------- */
+.ribbons { flex: none; }
+.ribbon { padding: 8px 16px; display: flex; align-items: center; gap: 8px; }
+.title-ribbon { background: #1f3a5f; color: #fff; font-size: 18px; font-weight: 600; }
+.checkin-ribbon { background: #fff4cc; border-bottom: 1px solid #e6cf73; cursor: pointer; flex-wrap: wrap; }
+.checkin-item { background: #ffe58a; border-radius: 10px; padding: 1px 8px; }
+.checkin-ribbon .hint { color: #7a6420; font-size: 12px; }
+.error-ribbon { background: #fde2e2; border-bottom: 1px solid #f0a8a8; color: #8a1c1c; justify-content: space-between; }
+.error-ribbon .count { opacity: 0.7; }
+.dismiss { background: none; border: none; font-size: 18px; line-height: 1; cursor: pointer; color: inherit; }
+
+/* ---------- body: nav panel + main view ---------- */
+.body { flex: 1; display: flex; min-height: 0; }
+
+.nav {
+  flex: none;
+  width: 190px;
+  background: #e3e8ef;
+  border-right: 1px solid #cdd5df;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 4px;
+}
+.nav button { text-align: left; padding: 8px 10px; border: none; border-radius: 4px; background: none; cursor: pointer; }
+.nav button:hover { background: #d3dbe6; }
+.nav button.active { background: #1f3a5f; color: #fff; }
+.nav .logout { margin-top: auto; }
+
+.main { flex: 1; overflow: auto; padding: 16px 24px; }
+.main h2 { margin-top: 0; }
+
+/* ---------- common bits ---------- */
+.muted { color: #6b7685; }
+.note { background: #fff4cc; padding: 8px; border-radius: 4px; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.total { margin: 12px 0; }
+
+.card { background: #fff; border: 1px solid #d8dee6; border-radius: 6px; padding: 12px 16px; margin-bottom: 16px; }
+.form-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.form-grid h3 { width: 100%; margin: 0; }
+.form-grid label, .toolbar label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #4a5563; }
+.form-grid label.checkbox { flex-direction: row; align-items: center; gap: 6px; font-size: 14px; color: inherit; }
+.form-grid .actions { display: flex; gap: 6px; }
+input, select { padding: 5px 6px; border: 1px solid #b9c3cf; border-radius: 4px; background: #fff; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 12px; }
+
+button { padding: 5px 12px; border: 1px solid #9aa7b6; border-radius: 4px; background: #fff; cursor: pointer; }
+button:hover { background: #eef2f6; }
+button:disabled { opacity: 0.6; cursor: default; }
+button[type="submit"] { background: #1f3a5f; border-color: #1f3a5f; color: #fff; }
+button.danger { border-color: #c98a8a; color: #9a2222; }
+
+table { border-collapse: collapse; background: #fff; border: 1px solid #d8dee6; }
+th, td { padding: 6px 10px; border-bottom: 1px solid #e6eaf0; text-align: left; }
+th { background: #eef2f6; font-weight: 600; }
+.row-actions { white-space: nowrap; display: flex; gap: 4px; }
+form.inline { display: flex; gap: 4px; }
+form.inline input { width: 110px; }
+.scroll-x { overflow-x: auto; }
+.group { margin-bottom: 16px; }
+
+/* Resources due a check-in (Manage Resources) */
+tr.due td { background: #fff8dc; }
+tr.due td:first-child { border-left: 4px solid #e0b000; }
+.badge { background: #e0b000; color: #fff; font-size: 11px; border-radius: 8px; padding: 1px 6px; margin-left: 4px; }
+
+.chart { position: relative; height: 320px; background: #fff; border: 1px solid #d8dee6; border-radius: 6px; padding: 8px; margin-bottom: 16px; }
+
+.login { max-width: 320px; }
+.login form { display: flex; flex-direction: column; gap: 10px; }
+.login label { display: flex; flex-direction: column; gap: 2px; }
+
+details { margin-bottom: 8px; }
+summary { cursor: pointer; font-weight: 600; padding: 4px 0; }

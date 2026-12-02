@@ -78,6 +78,30 @@ There are two kinds of graph, and they work differently.
 ### Manual entry
 - A manual entry option for any transaction or resource snapshot.
 
+## Front-end site (`FinancialTrackingSite`)
+
+A single-page app: **Vue 3 + Vite**, plain JavaScript, Chart.js (via `vue-chartjs`) for graphs. Polish is not a goal; working and error-free is. It is an `.esproj` in the solution (`FinancialTrackingSite/FinancialTrackingSite.esproj`).
+
+### Layout (always visible)
+- **Title ribbon** across the top.
+- **Check-in ribbon**: lists resources due a check-in (`GET api/Resources/Checkin`). Loaded **once, on page load** (and after login, since that is the first load of the logged-in app). It is not refreshed after a check-in; reload the page for that. Clicking it opens Manage Resources.
+- **Error ribbon**: shows every API error (including 400 validation messages) and an "API offline" message. Each message is **dismissable**; identical messages are merged into one. While the API is offline the site polls `GET api/Utilities/CheckApiOnline` and clears the offline message itself when the API answers.
+- **Navigation panel** on the left: Dashboard, Manage Resources, Manage Budgets, Manage Expenses, Logout.
+
+### Views
+One `currentView` value picks the view (`v-if`), no router.
+- **Login**: shown instead of the layout's views whenever the user isn't logged in. Any 401 from the API switches to it with a "session expired" note. There is no separate "unauthorized" view.
+- **Dashboard**: the expected vs. actual graphs from `GET api/History`: expenses per category, and the resource projected balance, with a movable projection month.
+- **Manage Resources**: CRUD for resources plus inline check-ins. Resources that are due a check-in are highlighted with CSS (same rule as the API: never checked in, or last check-in + interval days ≤ today).
+- **Manage Budgets**: CRUD for expected monthly costs, including subscription auto-apply day and start date.
+- **Manage Expenses**: search, add, edit and delete expenses. The name field autocompletes from `GET api/Utilities/ExpectedNames`.
+- No first-run setup wizard: with empty data the user just goes to Manage Resources / Manage Budgets.
+
+### Auth and hosting
+- The API uses an **HttpOnly, `SameSite=Strict` cookie** (30 days, sliding). The site sends no token; it calls relative `/api/...` URLs so it is always same-origin with the API.
+- **Dev**: `npm run dev` serves on `https://localhost:5173` using the ASP.NET dev certificate and proxies `/api` to the API (`https://localhost:7279` by default; override with `API_URL`). Run the API with its `https` profile.
+- **Deploy**: `npm run build` writes the site into `FinancialTrackingAPI/wwwroot` (git-ignored), and the API serves it as static files. A Release build of the solution runs that build script.
+
 ## Later versions
 
 Not in scope for the first version. Don't build these yet, but keep the design from ruling them out.

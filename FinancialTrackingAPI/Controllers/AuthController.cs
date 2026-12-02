@@ -26,9 +26,6 @@ namespace FinancialTrackingAPI.Controllers
             _authHandler = authHandler;
         }
 
-        /// <summary>
-        /// Validates the credentials and, on success, sets the auth cookie.
-        /// </summary>
         [HttpPost("Login")]
         [AllowAnonymous]
         [ProducesResponseType(StatusCodes.Status200OK)]
@@ -49,9 +46,6 @@ namespace FinancialTrackingAPI.Controllers
             return Ok();
         }
 
-        /// <summary>
-        /// Clears the auth cookie.
-        /// </summary>
         [HttpPost("Logout")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> LogoutAsync(CancellationToken cancellationToken)

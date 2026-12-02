@@ -21,3 +21,7 @@ Thumbs.db
 
 # Serilog file sink output
 logs/
+
+# Front-end site
+node_modules/
+FinancialTrackingAPI/wwwroot/
