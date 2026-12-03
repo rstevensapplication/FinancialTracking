@@ -12,7 +12,10 @@ namespace FinancialTrackingAPITests
         {
             DefaultCategoryNames = Enum.GetValues<BudgetCategory>().ToDictionary(key => key, key => new List<string>() { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() }),
             DefaultHistoryMonths = 12,
-            ExpectedNamesHistorySpan = TimeSpan.FromDays(90)
+            ExpectedNamesHistorySpan = TimeSpan.FromDays(90),
+            SuggestedExpenseWindowMonths = 12,
+            SuggestedExpenseMultiplier = 1.2M,
+            SuggestedMinimumEmergencyPercent = 0.2M
         };
     }
 }

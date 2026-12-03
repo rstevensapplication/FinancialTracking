@@ -29,6 +29,9 @@ namespace FinancialTrackingAPITests
             Assert.Multiple(
                 () => Assert.True(options.DefaultHistoryMonths > 0),
                 () => Assert.True(options.ExpectedNamesHistorySpan > TimeSpan.Zero),
+                () => Assert.True(options.SuggestedExpenseWindowMonths > 0),
+                () => Assert.True(options.SuggestedExpenseMultiplier > 0),
+                () => Assert.True(options.SuggestedMinimumEmergencyPercent >= 0),
                 () => Assert.NotEmpty(options.DefaultCategoryNames),
                 () => Assert.DoesNotContain(BudgetCategory.Resource, options.DefaultCategoryNames.Keys));
         }

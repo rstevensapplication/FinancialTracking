@@ -10,5 +10,7 @@ namespace FinancialTrackingAPI.Interfaces
         Task UpdateAsync(ProjectedExpenseDto dto, CancellationToken cancellationToken);
         Task DeleteAsync(Guid id, CancellationToken cancellationToken);
         Task<Dictionary<BudgetCategory, List<string>>> GetCategoryNamesAsync(CancellationToken cancellationToken);
+
+        Task<List<ProjectedExpenseDto>> GetSuggestedAsync(DateOnly start, DateOnly end, CancellationToken cancellationToken);
     }
 }

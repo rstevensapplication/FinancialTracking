@@ -16,6 +16,10 @@ namespace FinancialTrackingAPI.Services
 
         public async Task<List<CategoryHistoryDto>> GetAsync(DateOnly projectionDate, DateOnly start, DateOnly end, CancellationToken cancellationToken)
         {
+            var today = DateTime.Today;
+            var thisMonth = new DateOnly(today.Year, today.Month, 1);
+
+
             var trueStart = new DateOnly(start.Year, start.Month, 1);
             var trueEnd = new DateOnly(end.Year, end.Month, DateTime.DaysInMonth(end.Year, end.Month)); //must be last day of month to ensure at least one cycle
             var trueProjection = new DateOnly(projectionDate.Year, projectionDate.Month, 1);
@@ -45,9 +49,9 @@ namespace FinancialTrackingAPI.Services
                 var dto = new CategoryHistoryDto() { Category = grp.Key };
                 foreach (var nameGroup in grp.GroupBy(x => x.Name))
                 {
-                    var actualByName = new NameHistoryDto() { Name = nameGroup.Key, Actual = monthCollection.Select(x => new HistoryPointDto() { Date = x }).ToList() };
+                    var actualByName = new NameHistoryDto() { Name = nameGroup.Key, Actual = monthCollection.Select(x => new HistoryPointDto() { Date = x, Amount = x <= thisMonth ? 0 : null }).ToList() };
                     foreach (var dateGroup in nameGroup.GroupBy(x => new DateOnly(x.Year, x.Month, 1)))
-                        actualByName.Actual.FirstOrDefault(x => x.Date == dateGroup.Key)?.Amount = dateGroup.Sum(x => x.Cents / 100M);
+                        actualByName.Actual.FirstOrDefault(x => x.Date == dateGroup.Key)?.Amount = dateGroup.Key <= thisMonth ? dateGroup.Sum(x => x.Cents / 100M) : null;
                     dto.ActualByName.Add(actualByName);
                 }
                 return dto;
@@ -64,11 +68,11 @@ namespace FinancialTrackingAPI.Services
                     ret.Add(new()
                     {
                         Category = grp.Key,
-                        Actual = monthCollection.Select(x => new HistoryPointDto { Date = x }).ToList(),
+                        Actual = monthCollection.Select(x => new HistoryPointDto { Date = x, Amount = x <= thisMonth ? 0 : null }).ToList(),
                         ActualByName = grp.Select(b => new NameHistoryDto()
                         {
                             Name = b.Name,
-                            Actual = monthCollection.Select(x => new HistoryPointDto { Date = x }).ToList()
+                            Actual = monthCollection.Select(x => new HistoryPointDto { Date = x, Amount = x <= thisMonth ? 0 : null }).ToList()
                         }).ToList()
                     });
                 }
@@ -79,7 +83,7 @@ namespace FinancialTrackingAPI.Services
                         categoryHistory.ActualByName.Add(new()
                         {
                             Name = b.Name,
-                            Actual = monthCollection.Select(x => new HistoryPointDto { Date = x }).ToList()
+                            Actual = monthCollection.Select(x => new HistoryPointDto { Date = x, Amount = x <= thisMonth ? 0 : null }).ToList()
                         });
                     }
             }
@@ -98,18 +102,27 @@ namespace FinancialTrackingAPI.Services
                         Actual = monthCollection.Select(x => new HistoryPointDto()
                         {
                             Date = x,
-                            Amount = nameGroup
-                                .Sum(g => g.ResourceHistory
-                                .Where(h => DateOnly.FromDateTime(h.CheckinDate) < x.AddMonths(1))
-                                .OrderByDescending(h => h.CheckinDate)
-                                .FirstOrDefault()?.AmountCents ?? 0) / 100M
+                            Amount = x > thisMonth ? 
+                                null : 
+                                nameGroup.Sum(g => g.ResourceHistory
+                                    .Where(h => DateOnly.FromDateTime(h.CheckinDate) < x.AddMonths(1))
+                                    .OrderByDescending(h => h.CheckinDate)
+                                    .FirstOrDefault()?.AmountCents ?? 0) / 100M
                         }).ToList()
                     });
                 }
             }
 
             foreach (var hist in ret)
-                hist.Actual = hist.ActualByName.SelectMany(x => x.Actual).GroupBy(x => x.Date).Select(grp => new HistoryPointDto { Date = grp.Key, Amount = grp.Sum(y => y.Amount) }).ToList();
+                hist.Actual = hist.ActualByName.SelectMany(x => x.Actual).GroupBy(x => x.Date).Select(grp =>
+                {
+                    var items = grp.Where(x => x.Amount != null).ToList();
+                    return new HistoryPointDto
+                    {
+                        Date = grp.Key,
+                        Amount = items.Any() ? items.Sum(y => y.Amount) : null
+                    };
+                }).ToList();
 
 
 

@@ -105,9 +105,24 @@ namespace FinancialTrackingAPITests.Controllers
         }
 
         [Fact]
+        public async Task GetGraphAsync_WithProjectionInFutureMonth_ReturnsBadRequest()
+        {
+            var nextMonth = new DateOnly(Today.Year, Today.Month, 1).AddMonths(1);
+
+            var result = await _controller.GetGraphAsync(nextMonth, null, null, CancellationToken.None);
+            var error = Assert.IsType<ModelValidationResult>(Assert.IsType<BadRequestObjectResult>(result).Value);
+
+            Assert.Multiple(
+                () => Assert.Equal("projectionDate", error.MemberName),
+                () => _expenseHandler.DidNotReceiveWithAnyArgs().ApplyAutomaticExpensesAsync(default),
+                () => _historyHandler.DidNotReceiveWithAnyArgs().GetAsync(default, default, default, default));
+        }
+
+        [Fact]
         public async Task GetGraphAsync_WithProjectionAfterDefaultEnd_ExtendsEnd()
         {
-            var projectionDate = Today.AddMonths(3);
+            // later than today but still in the current month, so it's allowed (on the last day of a month it equals today)
+            var projectionDate = new DateOnly(Today.Year, Today.Month, DateTime.DaysInMonth(Today.Year, Today.Month));
             var expectedStart = Today.AddMonths(0 - _options.DefaultHistoryMonths);
 
             var result = await _controller.GetGraphAsync(projectionDate, null, null, CancellationToken.None);

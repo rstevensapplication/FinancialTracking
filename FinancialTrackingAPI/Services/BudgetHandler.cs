@@ -2,17 +2,21 @@
 using FinancialTrackingAPI.Models;
 using FinancialTrackingAPI.Models.Database;
 using FinancialTrackingAPI.Models.DTOs;
+using FinancialTrackingAPI.Options;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace FinancialTrackingAPI.Services
 {
     public class BudgetHandler : IBudgetHandler
     {
         private readonly IFinancialTrackingContext _context;
+        private readonly FinancialTrackingOptions _options;
 
-        public BudgetHandler(IFinancialTrackingContext context)
+        public BudgetHandler(IFinancialTrackingContext context, IOptions<FinancialTrackingOptions> options)
         {
             _context = context;
+            _options = options.Value;
         }
 
         public async Task<Guid> AddAsync(ProjectedExpenseDto dto, CancellationToken cancellationToken)
@@ -77,6 +81,40 @@ namespace FinancialTrackingAPI.Services
                 AutomaticApplicationDay = dto.AutomaticApplicationDay,
                 AutomaticApplicationStart = automaticApplicationStart,
             };
+        }
+
+
+        public async Task<List<ProjectedExpenseDto>> GetSuggestedAsync(DateOnly start, DateOnly end, CancellationToken cancellationToken)
+        {
+            var numberOfMonths =
+                end.Year == start.Year ? end.Month - start.Month + 1 :
+                12 * (end.Year - start.Year - 1) + end.Month + (13 - start.Month);
+            var expenses = await _context.Expenses.Where(x => x.EntryDate >= start && x.EntryDate <= end).ToListAsync(cancellationToken);
+            var ret = expenses.GroupBy(e => e.Category).Where(grp => grp.Key != BudgetCategory.Emergency).SelectMany(categoryGroup => categoryGroup.GroupBy(e => e.Name).Select(nameGroup => new ProjectedExpenseDto()
+            {
+                Category = categoryGroup.Key,
+                Name = nameGroup.Key,
+                Amount = decimal.Round((nameGroup.Sum(x => x.AmountCents) / (numberOfMonths * 100M)) * _options.SuggestedExpenseMultiplier, 2)
+            })).ToList();
+
+
+            var emergency = new ProjectedExpenseDto()
+            {
+                Category = BudgetCategory.Emergency,
+                Name = "Allocated Emergency Expenses",
+                Amount = decimal.Round(
+                    Math.Max(
+                        ret.Sum(e => e.Amount) * _options.SuggestedMinimumEmergencyPercent, 
+                        expenses.Where(e => e.Category == BudgetCategory.Emergency).Sum(e => e.AmountCents) / (numberOfMonths * 100M) * _options.SuggestedExpenseMultiplier), 2)
+            };
+
+
+            //covers cases where emergency added w/o any entries, negative expenses, or rounding down to zero
+            //important so that these can be passed back and inserted into the api if desired
+            ret = ret.Where(x => x.Amount > 0).ToList();
+
+
+            return ret;
         }
 
 

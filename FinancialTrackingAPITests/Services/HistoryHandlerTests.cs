@@ -43,7 +43,7 @@ namespace FinancialTrackingAPITests.Services
             return await new HistoryHandler(context).GetAsync(projectionDate, start ?? Start, end ?? End, CancellationToken.None);
         }
 
-        private static decimal[] Amounts(IEnumerable<HistoryPointDto> points) => points.Select(p => p.Amount).ToArray();
+        private static decimal?[] Amounts(IEnumerable<HistoryPointDto> points) => points.Select(p => p.Amount).ToArray();
 
         private static NameHistoryDto ByName(CategoryHistoryDto category, string name) => Assert.Single(category.ActualByName, n => n.Name == name);
 
@@ -191,6 +191,53 @@ namespace FinancialTrackingAPITests.Services
 
             // Jan/Feb: actual. Then +3000 + 500 income − 115 budget = +3385 a month from Feb's 1800.
             Assert.Equal([1000M, 1800M, 5185M, 8570M], Amounts(resource.Projected));
+        }
+
+        // last month through two months ahead, relative to the real date
+        private static DateOnly ThisMonth => new(DateTime.Today.Year, DateTime.Today.Month, 1);
+
+        [Fact]
+        public async Task GetAsync_FutureMonths_ResourceActualIsNull()
+        {
+            var snapshot = ThisMonth.AddMonths(-1).ToDateTime(new TimeOnly(9, 0)).AddDays(2);
+            await SeedAsync(
+                Account("Checking", 300_000, (snapshot, 100_000)),
+                Account("Savings", 0, (snapshot, 50_000)),
+                Budget(BudgetCategory.Bill, "Power", 10_000));
+
+            var resource = Assert.Single(await GetAsync(ThisMonth, ThisMonth.AddMonths(-1), ThisMonth.AddMonths(2)), c => c.Category == BudgetCategory.Resource);
+
+            Assert.Multiple(
+                // the current month still has a value; later months don't
+                () => Assert.Equal([1000M, 1000M, null, null], Amounts(ByName(resource, "Checking").Actual)),
+                () => Assert.Equal([1500M, 1500M, null, null], Amounts(resource.Actual)),
+                // the projection still runs on from the current month: +3000 income − 100 budget a month
+                () => Assert.Equal([1500M, 1500M, 4400M, 7300M], Amounts(resource.Projected)));
+        }
+
+        [Fact]
+        public async Task GetAsync_FutureMonths_ExpenseActualIsNull()
+        {
+            await SeedAsync(
+                Budget(BudgetCategory.Bill, "Power", 10_000),
+                Budget(BudgetCategory.Subscription, "Netflix", 1_500), // a category with no spending at all
+                Spend(BudgetCategory.Bill, "Power", 9_000, ThisMonth.AddMonths(-1)),
+                Spend(BudgetCategory.Bill, "Water", 5_000, ThisMonth.AddMonths(2))); // dated in the future: not shown
+
+            var result = await GetAsync(ThisMonth, ThisMonth.AddMonths(-1), ThisMonth.AddMonths(2));
+            var bill = Assert.Single(result, c => c.Category == BudgetCategory.Bill);
+            var subscription = Assert.Single(result, c => c.Category == BudgetCategory.Subscription);
+
+            Assert.Multiple(
+                // up to the current month an empty month is 0; after it, always null
+                () => Assert.Equal([90M, 0M, null, null], Amounts(ByName(bill, "Power").Actual)),
+                () => Assert.Equal([0M, 0M, null, null], Amounts(ByName(bill, "Water").Actual)),
+                () => Assert.Equal([90M, 0M, null, null], Amounts(bill.Actual)),
+                () => Assert.Equal([0M, 0M, null, null], Amounts(ByName(subscription, "Netflix").Actual)),
+                () => Assert.Equal([0M, 0M, null, null], Amounts(subscription.Actual)),
+                // the projection isn't affected: actual through the current month, then the budget
+                () => Assert.Equal([90M, 0M, 100M, 100M], Amounts(bill.Projected)),
+                () => Assert.Equal([0M, 0M, 15M, 15M], Amounts(subscription.Projected)));
         }
 
         [Fact]

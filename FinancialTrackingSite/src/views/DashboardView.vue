@@ -27,7 +27,11 @@ const LINES_KEY = 'dashboard.lines'
 const thisMonth = isoMonth(new Date())
 const defaultRange = () => ({ projection: thisMonth, start: addMonths(thisMonth, -12), end: addMonths(thisMonth, 12) })
 
+// The API refuses a projection month after the current month.
+const clampProjection = month => (month && month > thisMonth ? thisMonth : month)
+
 const initial = { ...defaultRange(), ...loadSaved(RANGE_KEY) }
+initial.projection = clampProjection(initial.projection)
 const projectionMonth = ref(initial.projection)
 const startMonth = ref(initial.start)
 const endMonth = ref(initial.end)
@@ -44,9 +48,10 @@ function resetRange() {
   load()
 }
 
-// --- Line options: { [category]: { expected, actual, right, names: { [name]: { show, right } } } } ---
-// Defaults: every expected line, every actual line except Resources, no names; Resources on the right axis.
-const defaultCategory = category => ({ expected: true, actual: category !== 'Resource', right: category === 'Resource', names: {} })
+// --- Line options: { [category]: { show, right, names: { [name]: { show, right } } } } ---
+// A category's "show" draws both its expected and actual lines.
+// Defaults: every category, no names; Resources on the right axis.
+const defaultCategory = category => ({ show: true, right: category === 'Resource', names: {} })
 const defaultName = category => ({ show: false, right: category === 'Resource' })
 
 const lineOptions = reactive(loadSaved(LINES_KEY) ?? {})
@@ -56,6 +61,10 @@ watch(lineOptions, value => localStorage.setItem(LINES_KEY, JSON.stringify(value
 function ensureLineOptions(categories) {
   for (const c of categories) {
     const opts = (lineOptions[c.category] ??= defaultCategory(c.category))
+    // Options saved before the single checkbox had separate expected/actual flags.
+    if (opts.show === undefined) opts.show = !!(opts.expected || opts.actual)
+    delete opts.expected
+    delete opts.actual
     opts.names ??= {}
     for (const n of c.actualByName) opts.names[n.name] ??= defaultName(c.category)
   }
@@ -72,6 +81,7 @@ const loadedProjection = ref('')
 const loading = ref(false)
 
 async function load() {
+  projectionMonth.value = clampProjection(projectionMonth.value)
   loading.value = true
   try {
     const result = await api('GET', 'History', {
@@ -117,11 +127,10 @@ const lines = computed(() => {
     if (!opts) continue
     const color = COLORS[c.category] ?? '#666'
     const axis = opts.right ? 'y2' : 'y'
-    if (opts.expected) {
-      result.push({ category: c.category, axis, dataset: { label: `${c.category} (expected)`, data: seriesFor(c.projected, labels), borderColor: color, backgroundColor: color, borderDash: [6, 4], pointRadius: 0, yAxisID: axis } })
-    }
-    if (opts.actual) {
-      result.push({ category: c.category, axis, dataset: { label: `${c.category} (actual)`, data: seriesFor(c.actual, labels), borderColor: color, backgroundColor: color, yAxisID: axis } })
+    if (opts.show) {
+      // Both lines share the category's colour; `expected` marks the dashed one for the tooltip filter.
+      result.push({ category: c.category, axis, dataset: { label: c.category, data: seriesFor(c.actual, labels), borderColor: color, backgroundColor: color, yAxisID: axis } })
+      result.push({ category: c.category, axis, dataset: { label: `${c.category} (expected)`, expected: true, data: seriesFor(c.projected, labels), borderColor: color, backgroundColor: color, borderDash: [6, 4], pointRadius: 0, yAxisID: axis } })
     }
     for (const n of c.actualByName) {
       const nameOpts = opts.names?.[n.name]
@@ -164,7 +173,13 @@ const chartOptions = computed(() => ({
   plugins: {
     legend: { display: false },
     tooltip: {
-      filter: item => item.parsed.y !== null && !Number.isNaN(item.parsed.y),
+      // Lists only the actual value, except in months with no actual (the future), where it shows the expected one.
+      filter: (item, _, items, data) => {
+        if (item.parsed.y === null || Number.isNaN(item.parsed.y)) return false
+        if (!item.dataset.expected) return true
+        const actualIndex = item.datasetIndex - 1 // the actual line is pushed just before its expected line
+        return data.datasets[actualIndex]?.data[item.dataIndex] == null
+      },
       callbacks: {
         title: items => (items.length ? formatMonth(items[0].label) : ''),
         label: ctx => `${ctx.dataset.label}: ${formatMoney(ctx.parsed.y)}`
@@ -205,7 +220,7 @@ onActivated(load)
     <h2>Dashboard</h2>
     <form class="toolbar" @submit.prevent="load">
       <label>From <input v-model="startMonth" type="month" /></label>
-      <label>Project from <input v-model="projectionMonth" type="month" /></label>
+      <label>Project from <input v-model="projectionMonth" type="month" :max="thisMonth" /></label>
       <label>To <input v-model="endMonth" type="month" /></label>
       <button type="submit" :disabled="loading">Update</button>
       <button type="button" :disabled="loading" @click="resetRange">Reset to default</button>
@@ -223,8 +238,7 @@ onActivated(load)
         <div class="line-row">
           <span class="swatch" :style="{ background: COLORS[c.category] ?? '#666' }"></span>
           <strong class="line-name">{{ c.category }}</strong>
-          <label><input v-model="lineOptions[c.category].expected" type="checkbox" /> Expected</label>
-          <label><input v-model="lineOptions[c.category].actual" type="checkbox" /> Actual</label>
+          <label><input v-model="lineOptions[c.category].show" type="checkbox" /> Show</label>
           <label><input v-model="lineOptions[c.category].right" type="checkbox" /> Right axis</label>
         </div>
         <details v-if="c.actualByName.length">

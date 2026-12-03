@@ -72,7 +72,8 @@ There are two kinds of graph, and they work differently.
 **Intended behavior of both graphs** (as implemented in `HistoryHandler`; not bugs):
 - The graphs work in **whole months**. The starting point is rounded to its month, and the starting balance is the latest snapshot in that month, not the balance as of the exact day chosen.
 - For the starting month and every month before it, the projected value **equals the actual value**. The projection differs from actual only after the starting point.
-- A resource's actual value in each month is its latest snapshot up to the end of that month. It carries forward unchanged, including into future months.
+- A resource's actual value in each month is its latest snapshot up to the end of that month. It carries forward unchanged up to the current month.
+- There are no actual values in future months: every actual (expense or resource, per name and per category) after the current month is `null`, even if an expense is dated in that month. Up to the current month, a month with no spending is `0`. Projected values are never `null`, since the projection month can't be in the future.
 - Resources with no snapshots yet are left out of the resource graph, and their income is not counted in the projection.
 
 ### Manual entry
@@ -91,9 +92,9 @@ A single-page app: **Vue 3 + Vite**, plain JavaScript, Chart.js (via `vue-chartj
 ### Views
 One `state.view` value picks the view, no router. The views sit in a `<KeepAlive>`, so their inputs survive switching views (they reload data in `onActivated`); logging out resets them. The Dashboard's range inputs and line options are also saved in `localStorage`, so they survive logout and browser restarts; each has its own reset button.
 - **Login**: shown instead of the layout's views whenever the user isn't logged in. The site **forces a login on every page load** and calls **no endpoints until login succeeds** (no startup auth or online check), even if a valid auth cookie exists. Any 401 from the API switches to it with a "session expired" note. There is no separate "unauthorized" view.
-- **Dashboard**: one expected vs. actual chart from `GET api/History`, with a movable projection month (marked by a vertical line). Below it, checkboxes per category (Expected, Actual, Right axis) and, expandable, per name or resource (Show, Right axis). Defaults: all expected lines, all actual lines except Resources, no names; Resources on the right axis. An axis is hidden when nothing is on it, and its title lists the categories on it.
+- **Dashboard**: one expected vs. actual chart from `GET api/History`, with a movable projection month (marked by a vertical line). Below it, checkboxes per category (Show, which draws its actual and expected lines in the same colour; Right axis) and, expandable, per name or resource (Show, Right axis). The tooltip lists a category's actual value, or its expected value in months with no actual. Defaults: every category, no names; Resources on the right axis. An axis is hidden when nothing is on it, and its title lists the categories on it.
 - **Manage Resources**: CRUD for resources plus inline check-ins. Resources that are due a check-in are highlighted with CSS (same rule as the API: never checked in, or last check-in + interval days ≤ today).
-- **Manage Budgets**: CRUD for expected monthly costs, including subscription auto-apply day and start date.
+- **Manage Budgets**: CRUD for expected monthly costs, including subscription auto-apply day and start date. It also loads `GET api/Budgets/Suggested` (default window) and shows each budget's suggested amount inline, with suggested totals; suggestions with no budget of the same category and name are listed in a separate "Suggested, not yet budgeted" table. "Use suggested" / "Add as budget" only fill the form; nothing is saved until the user submits it.
 - **Manage Expenses**: search, add, edit and delete expenses. The name field autocompletes from `GET api/Utilities/ExpectedNames`.
 - No first-run setup wizard: with empty data the user just goes to Manage Resources / Manage Budgets.
 

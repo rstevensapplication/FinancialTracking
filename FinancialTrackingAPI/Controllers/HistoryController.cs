@@ -32,16 +32,20 @@ namespace FinancialTrackingAPI.Controllers
             CancellationToken cancellationToken)
         {
             if (start != null && end != null && start > end)
-                return BadRequest(new ModelValidationResult(nameof(start), "start date must be before end date"));
+                return BadRequest(new ModelValidationResult(nameof(start), "Start date must be before end date"));
             if (projectionDate != null && start != null && projectionDate < start)
-                return BadRequest(new ModelValidationResult(nameof(projectionDate), "projection date must be after start"));
+                return BadRequest(new ModelValidationResult(nameof(projectionDate), "Projection date must be after start"));
             if (projectionDate != null && end != null && projectionDate > end)
-                return BadRequest(new ModelValidationResult(nameof(projectionDate), "projection date must be before end"));
+                return BadRequest(new ModelValidationResult(nameof(projectionDate), "Projection date must be before end"));
 
 
             var actualEnd = end ?? DateOnly.FromDateTime(DateTime.Now);
             var actualStart = start ?? actualEnd.AddMonths(0 - _options.DefaultHistoryMonths);
             var actualProjectionDate = projectionDate ?? actualStart;
+
+            var today = DateTime.Today;
+            if (new DateOnly(actualProjectionDate.Year, actualProjectionDate.Month, 1) > new DateOnly(today.Year, today.Month, 1))
+                return BadRequest(new ModelValidationResult(nameof(projectionDate), "Projection date must not be for a future month"));
 
             if (actualProjectionDate < actualStart) actualStart = actualProjectionDate;
             if (actualProjectionDate > actualEnd) actualEnd = actualProjectionDate;

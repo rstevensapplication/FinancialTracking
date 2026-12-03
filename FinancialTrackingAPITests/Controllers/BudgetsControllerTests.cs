@@ -4,6 +4,8 @@ using FinancialTrackingAPI.Models;
 using FinancialTrackingAPI.Models.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
+using FinancialTrackingAPI.Options;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using System;
@@ -15,12 +17,15 @@ namespace FinancialTrackingAPITests.Controllers
     public class BudgetsControllerTests
     {
         private readonly IBudgetHandler _budgetHandler = Substitute.For<IBudgetHandler>();
+        private readonly FinancialTrackingOptions _options = Helper.GetDefaultTestOptions();
         private readonly BudgetsController _controller;
 
         public BudgetsControllerTests()
         {
-            _controller = new BudgetsController(_budgetHandler);
+            _controller = new BudgetsController(_budgetHandler, Options.Create(_options));
         }
+
+        private static DateOnly ThisMonth => new(DateTime.Today.Year, DateTime.Today.Month, 1);
 
         private static ProjectedExpenseDto CreateExpense(BudgetCategory category, int? automaticApplicationDay) => new()
         {
@@ -187,5 +192,85 @@ namespace FinancialTrackingAPITests.Controllers
         }
 
 
+        [Fact]
+        public async Task GetSuggestedExpensesAsync_WithNoDates_UsesWindowEndingLastMonth()
+        {
+            var result = await _controller.GetSuggestedExpensesAsync(null, null, CancellationToken.None);
+
+            Assert.Multiple(
+                () => Assert.IsType<OkObjectResult>(result),
+                () => _budgetHandler.Received(1).GetSuggestedAsync(
+                    ThisMonth.AddMonths(0 - _options.SuggestedExpenseWindowMonths),
+                    ThisMonth.AddDays(-1),
+                    Arg.Any<CancellationToken>()));
+        }
+
+        [Fact]
+        public async Task GetSuggestedExpensesAsync_WithEndInCurrentMonth_IncludesCurrentMonth()
+        {
+            var endOfThisMonth = ThisMonth.AddMonths(1).AddDays(-1);
+
+            var result = await _controller.GetSuggestedExpensesAsync(null, ThisMonth, CancellationToken.None);
+
+            Assert.Multiple(
+                () => Assert.IsType<OkObjectResult>(result),
+                () => _budgetHandler.Received(1).GetSuggestedAsync(
+                    ThisMonth.AddMonths(1 - _options.SuggestedExpenseWindowMonths),
+                    endOfThisMonth,
+                    Arg.Any<CancellationToken>()));
+        }
+
+        [Fact]
+        public async Task GetSuggestedExpensesAsync_RoundsToWholeMonths()
+        {
+            var result = await _controller.GetSuggestedExpensesAsync(new DateOnly(2025, 3, 15), new DateOnly(2025, 8, 10), CancellationToken.None);
+
+            Assert.Multiple(
+                () => Assert.IsType<OkObjectResult>(result),
+                () => _budgetHandler.Received(1).GetSuggestedAsync(new DateOnly(2025, 3, 1), new DateOnly(2025, 8, 31), Arg.Any<CancellationToken>()));
+        }
+
+        [Fact]
+        public async Task GetSuggestedExpensesAsync_WithStartLaterInEndsMonth_IsAllowed()
+        {
+            var result = await _controller.GetSuggestedExpensesAsync(new DateOnly(2025, 8, 20), new DateOnly(2025, 8, 10), CancellationToken.None);
+
+            Assert.Multiple(
+                () => Assert.IsType<OkObjectResult>(result),
+                () => _budgetHandler.Received(1).GetSuggestedAsync(new DateOnly(2025, 8, 1), new DateOnly(2025, 8, 31), Arg.Any<CancellationToken>()));
+        }
+
+        [Fact]
+        public async Task GetSuggestedExpensesAsync_WithEndInFutureMonth_ReturnsBadRequest()
+        {
+            var result = await _controller.GetSuggestedExpensesAsync(null, ThisMonth.AddMonths(1), CancellationToken.None);
+            var error = Assert.IsType<ModelValidationResult>(Assert.IsType<BadRequestObjectResult>(result).Value);
+
+            Assert.Multiple(
+                () => Assert.Equal("end", error.MemberName),
+                () => _budgetHandler.DidNotReceiveWithAnyArgs().GetSuggestedAsync(default, default, default));
+        }
+
+        [Fact]
+        public async Task GetSuggestedExpensesAsync_WithStartAfterEnd_ReturnsBadRequest()
+        {
+            var result = await _controller.GetSuggestedExpensesAsync(new DateOnly(2025, 3, 1), new DateOnly(2025, 2, 10), CancellationToken.None);
+            var error = Assert.IsType<ModelValidationResult>(Assert.IsType<BadRequestObjectResult>(result).Value);
+
+            Assert.Multiple(
+                () => Assert.Equal("start", error.MemberName),
+                () => _budgetHandler.DidNotReceiveWithAnyArgs().GetSuggestedAsync(default, default, default));
+        }
+
+        [Fact]
+        public async Task GetSuggestedExpensesAsync_ReturnsHandlerResult()
+        {
+            var expectedItems = new List<ProjectedExpenseDto>() { new() { Name = Guid.NewGuid().ToString(), Amount = 10M, Category = BudgetCategory.Bill } };
+            _budgetHandler.GetSuggestedAsync(default, default, default).ReturnsForAnyArgs(expectedItems);
+
+            var result = await _controller.GetSuggestedExpensesAsync(null, null, CancellationToken.None);
+
+            Assert.Equivalent(expectedItems, Assert.IsType<List<ProjectedExpenseDto>>(Assert.IsType<OkObjectResult>(result).Value), strict: true);
+        }
     }
 }
