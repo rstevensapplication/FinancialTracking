@@ -1,11 +1,12 @@
 <script setup>
-import { onMounted } from 'vue'
-import { state, api, dismissError, goOffline, isApiOnline, loadCheckins, whenBackOnline } from './api.js'
+import { state, api, dismissError, loadCheckins } from './api.js'
 import LoginView from './views/LoginView.vue'
 import DashboardView from './views/DashboardView.vue'
 import ResourcesView from './views/ResourcesView.vue'
 import BudgetsView from './views/BudgetsView.vue'
 import ExpensesView from './views/ExpensesView.vue'
+
+const views = { dashboard: DashboardView, resources: ResourcesView, budgets: BudgetsView, expenses: ExpensesView }
 
 const navItems = [
   { view: 'dashboard', label: 'Dashboard' },
@@ -14,23 +15,7 @@ const navItems = [
   { view: 'expenses', label: 'Manage Expenses' }
 ]
 
-// Page load: find out whether the auth cookie is still good, then load the check-ins.
-async function start() {
-  if (!(await isApiOnline())) {
-    // Polls until the API answers, then runs start() again.
-    whenBackOnline(start)
-    goOffline()
-    return
-  }
-  try {
-    await api('POST', 'Auth/Refresh', { quiet401: true })
-    state.loggedIn = true
-    await loadCheckins()
-  } catch {
-    // Not logged in (state.loggedIn is now false) or an error already shown in the ribbon.
-  }
-}
-
+// Every page load starts at the login screen; the site calls no endpoints until login succeeds.
 async function onLoggedIn() {
   state.loggedIn = true
   state.loginNote = ''
@@ -45,8 +30,6 @@ async function logout() {
   state.loginNote = ''
   state.checkins = []
 }
-
-onMounted(start)
 </script>
 
 <template>
@@ -83,13 +66,13 @@ onMounted(start)
       </nav>
 
       <main class="main">
-        <p v-if="state.loggedIn === null" class="muted">Connecting…</p>
-        <LoginView v-else-if="!state.loggedIn" @logged-in="onLoggedIn" />
+        <LoginView v-if="!state.loggedIn" @logged-in="onLoggedIn" />
         <template v-else>
-          <DashboardView v-if="state.view === 'dashboard'" />
-          <ResourcesView v-if="state.view === 'resources'" />
-          <BudgetsView v-if="state.view === 'budgets'" />
-          <ExpensesView v-if="state.view === 'expenses'" />
+          <!-- KeepAlive keeps each view's inputs between visits; the views reload their data in onActivated.
+               Logging out unmounts all of them, so the next login starts fresh. -->
+          <KeepAlive>
+            <component :is="views[state.view]" />
+          </KeepAlive>
         </template>
       </main>
     </div>

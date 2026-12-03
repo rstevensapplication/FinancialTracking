@@ -1,6 +1,7 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onActivated, reactive, ref } from 'vue'
 import { api, CATEGORIES, formatMoney } from '../api.js'
+import NameSelect from '../components/NameSelect.vue'
 
 const budgets = ref([])
 const expectedNames = ref({})
@@ -56,7 +57,7 @@ async function remove(b) {
   await load()
 }
 
-onMounted(load)
+onActivated(load)
 </script>
 
 <template>
@@ -70,10 +71,7 @@ onMounted(load)
           <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c }}</option>
         </select>
       </label>
-      <label>Name <input v-model="form.name" list="budget-names" required /></label>
-      <datalist id="budget-names">
-        <option v-for="n in expectedNames[form.category] ?? []" :key="n" :value="n" />
-      </datalist>
+      <label>Name <NameSelect v-model="form.name" :options="expectedNames[form.category] ?? []" required /></label>
       <label>Expected monthly cost <input v-model="form.amount" type="number" min="0.01" step="0.01" required /></label>
       <template v-if="form.category === 'Subscription'">
         <label class="checkbox"><input v-model="form.autoApply" type="checkbox" /> Auto-apply each month</label>

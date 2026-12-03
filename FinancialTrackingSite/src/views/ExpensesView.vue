@@ -1,6 +1,7 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onActivated, reactive, ref } from 'vue'
 import { api, CATEGORIES, firstOfMonth, formatMoney, isoMonth, today } from '../api.js'
+import NameSelect from '../components/NameSelect.vue'
 
 const expenses = ref([])
 const expectedNames = ref({})
@@ -55,7 +56,7 @@ async function remove(e) {
   await runSearch()
 }
 
-onMounted(() => Promise.all([runSearch(), loadNames()]))
+onActivated(() => Promise.all([runSearch(), loadNames()]))
 </script>
 
 <template>
@@ -69,10 +70,7 @@ onMounted(() => Promise.all([runSearch(), loadNames()]))
           <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c }}</option>
         </select>
       </label>
-      <label>Name <input v-model="form.name" list="expense-names" required /></label>
-      <datalist id="expense-names">
-        <option v-for="n in expectedNames[form.category] ?? []" :key="n" :value="n" />
-      </datalist>
+      <label>Name <NameSelect v-model="form.name" :options="expectedNames[form.category] ?? []" required /></label>
       <label>Description <input v-model="form.description" required /></label>
       <label>Amount <input v-model="form.amount" type="number" step="0.01" required /></label>
       <label>Date <input v-model="form.entryDate" type="date" :required="!!form.id" /></label>
@@ -89,10 +87,10 @@ onMounted(() => Promise.all([runSearch(), loadNames()]))
           <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c }}</option>
         </select>
       </label>
-      <label>Name <input v-model="search.name" list="search-names" /></label>
-      <datalist id="search-names">
-        <option v-for="n in search.category ? expectedNames[search.category] ?? [] : Object.values(expectedNames).flat()" :key="n" :value="n" />
-      </datalist>
+      <label>Name
+        <NameSelect v-model="search.name" empty-label="Any"
+          :options="search.category ? expectedNames[search.category] ?? [] : Object.values(expectedNames).flat()" />
+      </label>
       <label>From <input v-model="search.start" type="date" /></label>
       <label>To <input v-model="search.end" type="date" /></label>
       <button type="submit" :disabled="searching">Search</button>

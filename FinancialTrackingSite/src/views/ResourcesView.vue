@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onActivated, reactive, ref } from 'vue'
 import { api, formatDateTime, formatMoney } from '../api.js'
 
 const resources = ref([])
@@ -49,7 +49,7 @@ async function checkIn(r) {
   await load()
 }
 
-onMounted(load)
+onActivated(load)
 </script>
 
 <template>

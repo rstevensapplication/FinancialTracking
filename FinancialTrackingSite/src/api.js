@@ -3,14 +3,14 @@ import { reactive } from 'vue'
 // Shared app state. Views read and write this directly; there is no store library.
 export const state = reactive({
   view: 'dashboard',
-  // null until the first auth check has finished.
-  loggedIn: null,
+  // Always false on page load: the user logs in every session.
+  loggedIn: false,
   loginNote: '',
   // { message, count } — identical messages are merged into one entry.
   errors: [],
   offline: false,
   offlineDismissed: false,
-  // Resources due a check-in. Loaded on page load (and after login) only.
+  // Resources due a check-in. Loaded after login only.
   checkins: []
 })
 
@@ -31,11 +31,6 @@ export function dismissError(error) {
 }
 
 let offlinePoll = null
-let onBackOnline = null
-
-export function whenBackOnline(callback) {
-  onBackOnline = callback
-}
 
 export function goOffline() {
   if (!state.offline) state.offlineDismissed = false
@@ -46,9 +41,6 @@ export function goOffline() {
       clearInterval(offlinePoll)
       offlinePoll = null
       state.offline = false
-      const callback = onBackOnline
-      onBackOnline = null
-      callback?.()
     }
   }, 15000)
 }
@@ -81,7 +73,7 @@ async function errorMessage(res) {
  * Calls the API at /api/{path}. Returns the parsed JSON body, or null for an empty body.
  * On failure it shows the error in the ribbon (or marks the API offline, or logs the user out on a 401)
  * and throws an ApiError.
- * options: { body, query, quiet401 } — quiet401 skips the "session expired" note (used for the startup check).
+ * options: { body, query }
  */
 export async function api(method, path, options = {}) {
   let url = `/api/${path}`
@@ -112,7 +104,7 @@ export async function api(method, path, options = {}) {
     if (path === 'Auth/Login') {
       addError('Invalid username or password.')
     } else {
-      if (state.loggedIn && !options.quiet401) state.loginNote = 'Your session has expired. Please log in again.'
+      if (state.loggedIn) state.loginNote = 'Your session has expired. Please log in again.'
       state.loggedIn = false
     }
     throw new ApiError('Unauthorized')
@@ -142,6 +134,9 @@ export async function loadCheckins() {
 
 const money = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' })
 export const formatMoney = value => (value === null || value === undefined ? '' : money.format(value))
+
+const wholeDollars = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+export const formatWholeDollars = value => (value === null || value === undefined ? '' : wholeDollars.format(value))
 
 const pad = n => String(n).padStart(2, '0')
 export const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
